@@ -2,14 +2,14 @@
 -----  MONITORS  ------
 -----------------------
 -- Режимы работы с внешним HDMI-монитором (аналог Win+P):
---   internal  — только экран ноутбука, HDMI выключен
---   extend    — расширение: HDMI справа от ноутбука
---   extend_l  — расширение: HDMI слева
---   extend_up — расширение: HDMI сверху
---   duplicate — дублирование: HDMI показывает экран ноутбука (источник eDP-1)
---   mirror    — зеркалирование наоборот: ноутбук показывает HDMI (источник HDMI,
+--   internal  - только экран ноутбука, HDMI выключен
+--   extend_r  - расширение: HDMI справа от ноутбука
+--   extend_l  - расширение: HDMI слева
+--   extend_up - расширение: HDMI сверху
+--   duplicate - дублирование: HDMI показывает экран ноутбука (источник eDP-1)
+--   mirror    - зеркалирование наоборот: ноутбук показывает HDMI (источник HDMI,
 --               внешний монитор работает в родном разрешении — удобно для проектора/ТВ)
---   external  — только внешний монитор, экран ноутбука выключен
+--   external  - только внешний монитор, экран ноутбука выключен
 --
 -- Переключение: SUPER+SHIFT+F7 - меню (wofi),
 -- или из терминала: hyprctl eval 'display.set("duplicate")'
@@ -25,13 +25,13 @@ local EXTERNAL_MODE = "preferred" -- например "2560x1440@144" или "hi
 local EXTERNAL_SCALE = 1 -- для 4K обычно 1.5 или 2
 
 -- Режим, который включается при подключении HDMI
-local DEFAULT_MODE = "extend"
+local DEFAULT_MODE = "duplicate"
 
-M.order = { "extend", "duplicate", "mirror", "external", "internal" }
+M.order = { "extend_r", "extend_l", "extend_up", "duplicate", "mirror", "external", "internal" }
 
 M.labels = {
 	internal = "Только ноутбук",
-	extend = "Расширение →",
+	extend_r = "Расширение →",
 	extend_l = "Расширение ←",
 	extend_up = "Расширение ↑",
 	duplicate = "Дублирование (ноутбук → HDMI)",
@@ -106,7 +106,7 @@ M.states = {
 		external("auto-right", { disabled = true })
 	end,
 
-	extend = function()
+	extend_r = function()
 		internal_on()
 		external("auto-right")
 	end,
@@ -217,7 +217,9 @@ function M.set(name, quiet)
 		attempts = attempts + 1
 		if attempts >= 40 then
 			M.pending = nil
-			notify("не удалось включить оба экрана; проверьте hyprctl configerrors и rollinglog")
+			notify(
+				"не удалось включить оба экрана; проверьте hyprctl configerrors и rollinglog"
+			)
 			return
 		end
 		hl.timer(wait_for_sources, { timeout = 50, type = "oneshot" })
@@ -269,11 +271,24 @@ end
 hl.on("monitor.added", connection_changed)
 hl.on("monitor.removed", connection_changed)
 
--- Меню выбора режима через wofi
-local menu_cmd = [[
-choice=$(printf '%s\n' extend extend_l extend_up duplicate mirror external internal | wofi --dmenu --prompt 'Дисплей') \
-  && hyprctl eval "display.set('$choice')"
-]]
+-- Меню показывает подписи в порядке M.order, а применяет ключи режимов.
+local function shell_quote(value)
+	return "'" .. value:gsub("'", "'\\''") .. "'"
+end
+
+local menu_labels, menu_cases = {}, {}
+for i, name in ipairs(M.order) do
+	local label = shell_quote(M.labels[name])
+	menu_labels[i] = label
+	menu_cases[i] = label .. ") hyprctl eval " .. shell_quote(("display.set(%q)"):format(name)) .. " ;;"
+end
+
+local menu_cmd = ([[
+choice=$(printf '%%s\n' %s | wofi --dmenu --prompt 'Дисплей' --sort-order default --cache-file /dev/null --no-custom-entry) || exit 0
+case "$choice" in
+%s
+esac
+]]):format(table.concat(menu_labels, " "), table.concat(menu_cases, "\n"))
 
 hl.bind("SUPER + SHIFT + F7", hl.dsp.exec_cmd(menu_cmd), { description = "Display mode menu" })
 
