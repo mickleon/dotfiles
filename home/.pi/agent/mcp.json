@@ -1,0 +1,15 @@
+{
+    "mcpServers": {
+        "anytype": {
+            "enabled": false,
+            "command": "npx",
+            "args": [
+                "-y",
+                "@anyproto/anytype-mcp"
+            ],
+            "env": {
+                "OPENAPI_MCP_HEADERS": "!secret-tool lookup app pi service anytype | jq -Rsec 'rtrimstr(\"\\n\") | select(length > 0) | {Authorization: (\"Bearer \" + .), \"Anytype-Version\": \"2025-11-08\"}'"
+            }
+        }
+    }
+}
