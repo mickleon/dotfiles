@@ -1,0 +1,69 @@
+{
+    "env": {
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+        "CLAUDE_CODE_AUTO_MODE_SERVER": "0"
+    },
+    "permissions": {
+        "allow": [
+            "Bash(rg:*)",
+            "Bash(ripgrep:*)",
+            "Bash(fd:*)",
+            "Bash(fdfind:*)",
+            "Bash(ag:*)",
+            "Bash(ack:*)",
+            "Bash(locate:*)",
+            "Bash(tree:*)",
+            "Bash(bat:*)",
+            "Bash(exa:*)",
+            "Bash(eza:*)",
+            "Bash(lsd:*)",
+            "Bash(printf:*)",
+            "Bash(echo:*)",
+            "Bash(nl:*)",
+            "Bash(uniq:*)",
+            "Bash(cut:*)",
+            "Bash(tr:*)",
+            "Bash(rev:*)",
+            "Bash(comm:*)",
+            "Bash(jq:*)",
+            "Bash(env:*)",
+            "Bash(printenv:*)",
+            "Bash(date:*)",
+            "Bash(md5sum:*)",
+            "Bash(sha256sum:*)",
+            "Bash(seq:*)",
+            "Bash(basename:*)",
+            "Bash(dirname:*)",
+            "Bash(realpath:*)",
+            "Bash(readlink:*)",
+            "Bash(file:*)",
+            "Bash(type:*)",
+            "Bash(command:*)",
+            "Bash(which:*)",
+            "Bash(builtin:*)"
+        ],
+        "deny": [
+            "Bash(find * -delete *)",
+            "Bash(find * -exec *)",
+            "Bash(find * -execdir *)"
+        ],
+        "defaultMode": "acceptEdits",
+        "additionalDirectories": [
+            "/tmp"
+        ]
+    },
+    "model": "haiku",
+    "statusLine": {
+        "type": "command",
+        "command": "bash ~/.claude/statusline-command.sh"
+    },
+    "language": "Русский",
+    "modelSettings": {
+        "claude-opus-5-5": {
+            "effortLevel": "medium"
+        }
+    },
+    "theme": "auto",
+    "editorMode": "vim",
+    "preferredNotifChannel": "kitty"
+}
