@@ -3,6 +3,10 @@ local mainMod = "SUPER"
 local terminal = "kitty"
 local fileManager = "nautilus"
 local menu = "wofi"
+local menuRunning = 'pgrep -u "$(id -u)" -x ' .. menu .. ">/dev/null"
+local menuOpen = menuRunning .. " || " .. menu
+local menuClose = 'pkill -u "$(id -u)" -x ' .. menu
+local menuToggle = "if " .. menuRunning .. "; then " .. menuClose .. "; else " .. menu .. "; fi"
 
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + C", hl.dsp.window.close())
@@ -20,7 +24,7 @@ hl.bind(mainMod .. " + SHIFT + l", hl.dsp.exec_cmd("hyprlock"))
 
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
+hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menuToggle))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle only
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("hyprland-run"))
@@ -131,3 +135,19 @@ hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+
+hl.gesture({
+	fingers = 3,
+	direction = "up",
+	action = function()
+		hl.exec_cmd(menuOpen)
+	end,
+})
+
+hl.gesture({
+	fingers = 3,
+	direction = "down",
+	action = function()
+		hl.exec_cmd(menuClose)
+	end,
+})
