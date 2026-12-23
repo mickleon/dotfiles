@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { mkdir, open, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import {
-    createWriteToolDefinition, generateDiffString, renderDiff,
+    createWriteToolDefinition, formatReadLineRange, generateDiffString, renderDiff,
     type ExtensionAPI, type Theme, type ToolRenderers,
 } from "@earendil-works/pi-coding-agent";
 import { Container, mixColors, Text, truncateToWidth } from "@earendil-works/pi-tui";
@@ -11,7 +11,7 @@ const compactTools = new Set(["read", "grep", "find", "ls", "bash", "edit", "wri
 const home = homedir();
 const maxDiffBytes = 128 * 1024;
 const maxDiffLines = 1500;
-const previewLines = 20;
+const previewLines = 10;
 
 type WriteDiff = { diff?: string; note?: string };
 
@@ -96,11 +96,28 @@ function shortPath(value: unknown): string {
     return inline(path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path);
 }
 
-function oneLine(value: string) {
+function oneLine(value: string | (() => string)) {
     return {
-        render: (width: number) => width > 0 ? [truncateToWidth(value, width)] : [],
+        render: (width: number) => width > 0 ? [truncateToWidth(typeof value === "function" ? value() : value, width)] : [],
         invalidate() { },
     };
+}
+
+function editLineRange(diff: string, firstChangedLine?: number): string {
+    let first = firstChangedLine;
+    let last = firstChangedLine;
+    let lineShift = 0;
+    for (const line of diff.split("\n")) {
+        const match = /^([+-]) *([0-9]+) /.exec(line);
+        if (!match) continue;
+        const lineNumber = Number(match[2]);
+        // Added lines are already numbered in the new file; anchor deletions there too.
+        const position = match[1] === "+" ? lineNumber : lineNumber + lineShift;
+        first = Math.min(first ?? position, position);
+        last = Math.max(last ?? position, position);
+        lineShift += match[1] === "+" ? 1 : -1;
+    }
+    return first === undefined ? "" : `:${first}${last !== first ? `-${last}` : ""}`;
 }
 
 function describe(name: string, args: Record<string, unknown> | undefined): string {
@@ -147,6 +164,8 @@ export default function (pi: ExtensionAPI) {
         return {
             renderShell: "self",
             renderCall(args, theme, ctx) {
+                // In self-shell mode, two empty slots hide the entire failed row.
+                if (name === "edit" && !ctx.isPartial && ctx.isError) return new Container();
                 if (ctx.expanded && native?.renderCall && name !== "edit" && (name !== "write" || ctx.isPartial)) {
                     // The compact and native renderers expect different component types.
                     return native.renderCall(args, theme, { ...ctx, lastComponent: undefined });
@@ -155,16 +174,28 @@ export default function (pi: ExtensionAPI) {
                 if (name === "codemode" && !ctx.isPartial) return new Container();
                 const title = theme.fg("toolTitle", theme.bold(name === "bash" ? "$" : name));
                 const description = describe(name, args);
-                return oneLine(description ? `${title} ${theme.fg("muted", description)}` : title);
+                const header = description ? `${title} ${theme.fg("muted", description)}` : title;
+                if (name === "read") {
+                    const range = formatReadLineRange(args?.offset, args?.limit);
+                    return oneLine(range ? header + theme.fg("warning", range) : header);
+                }
+                if (name === "edit") {
+                    // Pi builds the call slot first, then renders the result, then draws both.
+                    return oneLine(() => {
+                        const range = ctx.state.editLineRange;
+                        return typeof range === "string" && range ? header + theme.fg("warning", range) : header;
+                    });
+                }
+                return oneLine(header);
             },
             renderResult(result, options, theme, ctx) {
+                if (name === "edit" && !options.isPartial && ctx.isError) return new Container();
                 if ((name === "edit" || name === "write") && !options.isPartial) {
-                    if (name === "edit" && ctx.isError) {
-                        const message = result.content.flatMap((item) => item.type === "text" ? [item.text] : []).join("\n");
-                        return new Text(theme.fg("error", message || "Edit failed"), 0, 0);
-                    }
                     if (!ctx.isError) {
-                        const details = (name === "edit" ? result.details : result.details?.minimalWrite) as WriteDiff | undefined;
+                        const details = (name === "edit" ? result.details : result.details?.minimalWrite) as (WriteDiff & { firstChangedLine?: number }) | undefined;
+                        if (name === "edit") {
+                            ctx.state.editLineRange = details?.diff ? editLineRange(details.diff, details.firstChangedLine) : "";
+                        }
                         if (details?.diff) return diffPreview(details.diff, options.expanded, ctx.keyHint("app.tools.expand", "for full diff"), theme);
                         if (name === "edit") return oneLine(theme.fg("muted", "Edit applied"));
                         if (details?.note) return oneLine(theme.fg("muted", details.note));

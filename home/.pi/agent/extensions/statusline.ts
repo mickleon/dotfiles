@@ -71,11 +71,12 @@ export default function (pi: ExtensionAPI) {
 	function showCost(ctx: ExtensionContext, state: CostState) {
 		const cost = state.value;
 		if (!cost) {
-			publishStatus(ctx, `QCode: ${state.issue ?? "loading…"}`);
+			publishStatus(ctx, `${state.issue ?? "usage…"}`);
 			return;
 		}
 		const stale = Date.now() - cost.ts >= TTL ? " (cached)" : "";
-		publishStatus(ctx, `QCode 1d ${money(cost.daily)} · total ${money(cost.total)}/${money(cost.limit)}${stale}`);
+		const usedPercent = cost.limit > 0 ? `${(cost.total / cost.limit * 100).toFixed(1)}% ` : "";
+		publishStatus(ctx, `1d ${money(cost.daily)} · total ${usedPercent}${money(cost.total)}/${money(cost.limit)}${stale}`);
 	}
 
 	function refreshCost(ctx: ExtensionContext) {
@@ -85,7 +86,7 @@ export default function (pi: ExtensionAPI) {
 		const auth = resellerKey(prefix);
 		activeKey = auth?.key;
 		if (!auth) {
-			publishStatus(ctx, prefix ? "QCode: missing limit credentials" : undefined);
+			publishStatus(ctx, prefix ? "missing limit credentials" : undefined);
 			return;
 		}
 		const state = costs.get(auth.key) ?? { retryAt: 0 };
